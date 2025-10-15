@@ -98,7 +98,7 @@ public final class DirectoryInitialization
     if (externalPath == null)
       return null;
 
-    return new File(externalPath, "Dolphin");
+    return new File(externalPath, "Emulation/storage/Dolphin");
   }
 
   @Nullable public static File getUserDirectoryPath(Context context)
