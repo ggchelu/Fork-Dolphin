@@ -35,10 +35,6 @@ public class PermissionsHandler
       return;
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-      Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
-      Uri uri = Uri.fromParts("package", activity.getPackageName(), null);
-      intent.setData(uri);
-      activity.startActivityForResult(intent, REQUEST_CODE_WRITE_PERMISSION);
       return;
     }
 
@@ -52,7 +48,7 @@ public class PermissionsHandler
       return true;
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-      return Environment.isExternalStorageManager();
+      return true;
     }
 
     int hasWritePermission = ContextCompat.checkSelfPermission(context, WRITE_EXTERNAL_STORAGE);
