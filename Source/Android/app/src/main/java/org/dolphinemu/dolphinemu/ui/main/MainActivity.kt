@@ -49,7 +49,7 @@ class MainActivity : AppCompatActivity(), MainView, OnRefreshListener, ThemeProv
     private lateinit var menu: Menu
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().setKeepOnScreenCondition { !DirectoryInitialization.areDolphinDirectoriesReady() }
+        installSplashScreen().setKeepOnScreenCondition { DirectoryInitialization.shouldKeepSplashScreen() }
 
         ThemeHelper.setTheme(this)
         enableEdgeToEdge()
@@ -88,12 +88,20 @@ class MainActivity : AppCompatActivity(), MainView, OnRefreshListener, ThemeProv
             AfterDirectoryInitializationRunner()
                 .runWithLifecycle(this) { setPlatformTabsAndStartGameFileCacheService() }
         }
+        
+        // Observe directory state to handle SAF request after initialization
+        DirectoryInitialization.getDolphinDirectoriesState().observe(this) { state ->
+            if (state == DirectoryInitialization.DirectoryInitializationState.WAITING_FOR_USER_DIRECTORY_SELECTION) {
+                requestUserDirectorySelection()
+            }
+        }
     }
 
     override fun onResume() {
         ThemeHelper.setCorrectTheme(this)
 
         super.onResume()
+        
         if (DirectoryInitialization.shouldStart(this)) {
             DirectoryInitialization.start(this)
             AfterDirectoryInitializationRunner()
@@ -101,6 +109,12 @@ class MainActivity : AppCompatActivity(), MainView, OnRefreshListener, ThemeProv
         }
 
         presenter.onResume()
+    }
+    
+    private fun requestUserDirectorySelection() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        intent.putExtra("android.content.extra.SHOW_ADVANCED", true)
+        startActivityForResult(intent, DirectoryInitialization.REQUEST_USER_DIRECTORY)
     }
 
     override fun onStop() {
@@ -169,6 +183,20 @@ class MainActivity : AppCompatActivity(), MainView, OnRefreshListener, ThemeProv
      */
     override fun onActivityResult(requestCode: Int, resultCode: Int, result: Intent?) {
         super.onActivityResult(requestCode, resultCode, result)
+
+        // Handle user directory selection for SAF
+        if (requestCode == DirectoryInitialization.REQUEST_USER_DIRECTORY) {
+            if (resultCode == RESULT_OK && result?.data != null) {
+                val uri = result.data!!
+                val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                contentResolver.takePersistableUriPermission(uri, takeFlags)
+                DirectoryInitialization.setUserDirectoryUri(this, uri)
+            } else {
+                // User cancelled, can't continue
+                finish()
+            }
+            return
+        }
 
         // If the user picked a file, as opposed to just backing out.
         if (resultCode == RESULT_OK) {
